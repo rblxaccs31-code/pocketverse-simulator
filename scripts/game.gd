@@ -223,9 +223,9 @@ func _build_npcs() -> void:
     for i in range(NPC_COUNT):
         var npc := CharacterBody3D.new()
         npc.name = "Citizen_" + str(i + 1)
-        var outfit := [Color("#8b5b48"), Color("#526f87"), Color("#687d55"), Color("#8a6d9c"), Color("#b58b50"), Color("#59636c")][i % 6]
-        var skin := [Color("#f0c9a6"), Color("#b77d5a"), Color("#e1b18c"), Color("#8d5b43")][i % 4]
-        var hair := [Color("#30251f"), Color("#8b633b"), Color("#25252a"), Color("#b7a17b")][i % 4]
+        var outfit: Color = [Color("#8b5b48"), Color("#526f87"), Color("#687d55"), Color("#8a6d9c"), Color("#b58b50"), Color("#59636c")][i % 6]
+        var skin: Color = [Color("#f0c9a6"), Color("#b77d5a"), Color("#e1b18c"), Color("#8d5b43")][i % 4]
+        var hair: Color = [Color("#30251f"), Color("#8b633b"), Color("#25252a"), Color("#b7a17b")][i % 4]
         npc.add_child(_make_person_model(outfit, skin, hair, false))
         var shape := CollisionShape3D.new()
         var capsule := CapsuleShape3D.new()
@@ -429,7 +429,7 @@ func _talk_to_npc() -> void:
     if not is_instance_valid(nearby_npc):
         return
     var npc_name := str(nearby_npc.get_meta("npc_name"))
-    var line := npc_lines[randi() % npc_lines.size()]
+    var line: String = str(npc_lines[randi() % npc_lines.size()])
     dialogue_label.text = npc_name + ": " + line
     dialogue_panel.visible = true
     await get_tree().create_timer(4.0).timeout
