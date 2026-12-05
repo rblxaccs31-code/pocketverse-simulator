@@ -8,7 +8,7 @@ var player: CharacterBody3D
 var camera: Camera3D
 var camera_yaw := 0.0
 var move_input := Vector2.ZERO
-var buttons_down := {"forward": false, "back": false, "left": false, "right": false}
+var joystick_vector := Vector2.ZERO
 var npcs: Array[CharacterBody3D] = []
 var npc_names := ["Mia", "Noah", "Ava", "Liam", "Zoe", "Ethan", "Luna", "Kai", "Sofia", "Lucas", "Isla", "Leo", "Amara", "Jay", "Nina", "Oliver", "Chloe", "Theo"]
 var npc_lines := ["Hey! Welcome to the neighborhood.", "The city is beautiful today, isn't it?", "I'm just heading to the shops.", "Have you explored the waterfront yet?", "You should check out the park nearby.", "I heard the cafe has great coffee."]
@@ -59,8 +59,7 @@ func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
         return
     var axis := Vector2.ZERO
-    axis.x = float(buttons_down["right"]) - float(buttons_down["left"])
-    axis.y = float(buttons_down["back"]) - float(buttons_down["forward"])
+    axis = joystick_vector
     if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): axis.x -= 1.0
     if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): axis.x += 1.0
     if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): axis.y -= 1.0
@@ -413,29 +412,50 @@ func _build_hud() -> void:
     menu_button.pressed.connect(func(): get_tree().paused = not get_tree().paused)
     root.add_child(menu_button)
 
-    # D-pad on the lower-left for thumb movement in landscape mode.
-    var movement_panel := PanelContainer.new()
-    movement_panel.position = Vector2(22, -178)
-    movement_panel.anchor_top = 1.0
-    movement_panel.anchor_bottom = 1.0
-    movement_panel.custom_minimum_size = Vector2(218, 154)
-    movement_panel.add_theme_stylebox_override("panel", _panel_style())
-    root.add_child(movement_panel)
-    var movement_column := VBoxContainer.new()
-    movement_column.alignment = BoxContainer.ALIGNMENT_CENTER
-    movement_column.add_theme_constant_override("separation", 5)
-    movement_panel.add_child(movement_column)
-    var up_row := HBoxContainer.new()
-    up_row.alignment = BoxContainer.ALIGNMENT_CENTER
-    movement_column.add_child(up_row)
-    _add_move_button(up_row, "▲", "forward")
-    var direction_row := HBoxContainer.new()
-    direction_row.alignment = BoxContainer.ALIGNMENT_CENTER
-    direction_row.add_theme_constant_override("separation", 7)
-    movement_column.add_child(direction_row)
-    _add_move_button(direction_row, "◀", "left")
-    _add_move_button(direction_row, "▼", "back")
-    _add_move_button(direction_row, "▶", "right")
+    # Analog thumbstick on the lower-left. Drag in any direction for smooth movement.
+    var joystick_base := Panel.new()
+    joystick_base.position = Vector2(28, -198)
+    joystick_base.anchor_top = 1.0
+    joystick_base.anchor_bottom = 1.0
+    joystick_base.custom_minimum_size = Vector2(170, 170)
+    joystick_base.size = Vector2(170, 170)
+    joystick_base.mouse_filter = Control.MOUSE_FILTER_STOP
+    var base_style := StyleBoxFlat.new()
+    base_style.bg_color = Color(0.055, 0.10, 0.15, 0.72)
+    base_style.border_color = Color(0.42, 0.70, 0.80, 0.82)
+    base_style.set_border_width_all(2)
+    base_style.set_corner_radius_all(85)
+    joystick_base.add_theme_stylebox_override("panel", base_style)
+    root.add_child(joystick_base)
+
+    var joystick_knob := Panel.new()
+    joystick_knob.position = Vector2(57, 57)
+    joystick_knob.size = Vector2(56, 56)
+    joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var knob_style := StyleBoxFlat.new()
+    knob_style.bg_color = Color(0.20, 0.61, 0.73, 0.96)
+    knob_style.border_color = Color("#b5eaf2")
+    knob_style.set_border_width_all(2)
+    knob_style.set_corner_radius_all(28)
+    joystick_knob.add_theme_stylebox_override("panel", knob_style)
+    joystick_base.add_child(joystick_knob)
+
+    joystick_base.gui_input.connect(func(event: InputEvent):
+        if event is InputEventScreenTouch:
+            if event.pressed:
+                _move_joystick(event.position, joystick_base, joystick_knob)
+            else:
+                _reset_joystick(joystick_knob)
+        elif event is InputEventScreenDrag:
+            _move_joystick(event.position, joystick_base, joystick_knob)
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+            if event.pressed:
+                _move_joystick(event.position, joystick_base, joystick_knob)
+            else:
+                _reset_joystick(joystick_knob)
+        elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+            _move_joystick(event.position, joystick_base, joystick_knob)
+    )
 
     # Context action on the lower-right; enabled only near a citizen.
     interact_button = Button.new()
@@ -522,14 +542,18 @@ func _style_hud_button(button: Button, font_size: int) -> void:
     button.add_theme_stylebox_override("pressed", pressed)
     button.add_theme_stylebox_override("disabled", normal)
 
-func _add_move_button(parent: Control, caption: String, key: String) -> void:
-    var button := Button.new()
-    button.text = caption
-    _style_hud_button(button, 22)
-    button.custom_minimum_size = Vector2(62, 54)
-    button.button_down.connect(func(): buttons_down[key] = true)
-    button.button_up.connect(func(): buttons_down[key] = false)
-    parent.add_child(button)
+func _move_joystick(local_position: Vector2, base: Control, knob: Control) -> void:
+    var center := base.size * 0.5
+    var offset := local_position - center
+    var radius := 48.0
+    if offset.length() > radius:
+        offset = offset.normalized() * radius
+    joystick_vector = Vector2(offset.x / radius, offset.y / radius)
+    knob.position = center + offset - knob.size * 0.5
+
+func _reset_joystick(knob: Control) -> void:
+    joystick_vector = Vector2.ZERO
+    knob.position = Vector2(57, 57)
 
 func _find_nearby_npc() -> void:
     nearby_npc = null
