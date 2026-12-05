@@ -1,0 +1,28 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare output folder
+        run: mkdir -p build
+      - name: Import project assets
+        run: godot --headless --editor --path . --quit
+      - name: Export Android APK
+        run: godot --headless --path . --export-debug "Android" build/PocketVerse.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketVerse-Android-APK
+          path: build/PocketVerse.apk
+          if-no-files-found: error
+          retention-days: 14
