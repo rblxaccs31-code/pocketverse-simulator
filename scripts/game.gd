@@ -29,6 +29,7 @@ func _ready() -> void:
     _load_progress()
     _build_environment()
     _build_city()
+    _load_generated_city_props()
     _build_player()
     _build_npcs()
     _build_hud()
@@ -199,6 +200,17 @@ func _make_tree(at: Vector3) -> void:
     crown.material_override = _material(Color("#477b54"))
     add_child(crown)
 
+func _load_generated_city_props() -> void:
+    var asset_path := "res://assets/generated/street_props.glb"
+    if not ResourceLoader.exists(asset_path):
+        return
+    var packed := load(asset_path) as PackedScene
+    if packed:
+        var props := packed.instantiate() as Node3D
+        if props:
+            props.position = Vector3(150, 0, -150)
+            add_child(props)
+
 func _build_player() -> void:
     player = CharacterBody3D.new()
     player.name = "Player"
@@ -245,6 +257,14 @@ func _build_npcs() -> void:
 
 func _make_person_model(outfit: Color, skin: Color, hair: Color, is_player: bool) -> Node3D:
     var root := Node3D.new()
+    var citizen_path := "res://assets/generated/citizen.glb"
+    if ResourceLoader.exists(citizen_path):
+        var citizen_scene := load(citizen_path) as PackedScene
+        if citizen_scene:
+            var citizen_model := citizen_scene.instantiate() as Node3D
+            if citizen_model:
+                root.add_child(citizen_model)
+                return root
     var torso := _make_capsule_piece(root, Vector3(0, 1.12, 0), 0.31, 0.72, outfit)
     torso.name = "Torso"
     var head := MeshInstance3D.new()
