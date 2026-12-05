@@ -48,6 +48,13 @@ func _process(delta: float) -> void:
         save_clock = 0.0
     _find_nearby_npc()
 
+func _input(event: InputEvent) -> void:
+    # Drag on the right half of the landscape screen to rotate the follow camera.
+    if event is InputEventScreenDrag:
+        var screen_width := get_viewport().get_visible_rect().size.x
+        if event.position.x > screen_width * 0.42:
+            camera_yaw -= event.relative.x * 0.005
+
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
         return
@@ -350,83 +357,176 @@ func _move_npcs(delta: float) -> void:
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
+    layer.layer = 10
     add_child(layer)
-    var top := PanelContainer.new()
-    top.position = Vector2(18, 16)
-    top.custom_minimum_size = Vector2(240, 72)
-    top.add_theme_stylebox_override("panel", _panel_style())
-    layer.add_child(top)
-    var stack := VBoxContainer.new()
-    top.add_child(stack)
+    var root := Control.new()
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    layer.add_child(root)
+
+    # Compact status card: top-left, safe from the phone notch area.
+    var status := PanelContainer.new()
+    status.position = Vector2(22, 18)
+    status.custom_minimum_size = Vector2(270, 82)
+    status.add_theme_stylebox_override("panel", _panel_style())
+    root.add_child(status)
+    var status_stack := VBoxContainer.new()
+    status_stack.add_theme_constant_override("separation", 3)
+    status.add_child(status_stack)
     var title := Label.new()
-    title.text = "POCKETVERSE  /  ROLEPLAY"
+    title.text = "POCKETVERSE  /  RP"
     title.add_theme_font_size_override("font_size", 17)
-    title.add_theme_color_override("font_color", Color("#f4f5f2"))
-    stack.add_child(title)
+    title.add_theme_color_override("font_color", Color("#f5f7fa"))
+    status_stack.add_child(title)
     hud_cash = Label.new()
     hud_cash.add_theme_font_size_override("font_size", 15)
-    stack.add_child(hud_cash)
+    hud_cash.add_theme_color_override("font_color", Color("#a9f0c3"))
+    status_stack.add_child(hud_cash)
+
+    # District and in-game clock centered along the top edge.
+    var location_card := PanelContainer.new()
+    location_card.anchor_left = 0.5
+    location_card.anchor_right = 0.5
+    location_card.offset_left = -150
+    location_card.offset_right = 150
+    location_card.offset_top = 20
+    location_card.offset_bottom = 64
+    location_card.add_theme_stylebox_override("panel", _panel_style())
+    root.add_child(location_card)
     hud_location = Label.new()
-    hud_location.text = "DOWNTOWN DISTRICT  •  09:00"
-    hud_location.add_theme_font_size_override("font_size", 12)
-    hud_location.add_theme_color_override("font_color", Color("#d5e2e8"))
-    hud_location.position = Vector2(0, 96)
-    hud_location.size = Vector2(280, 25)
+    hud_location.text = "DOWNTOWN  •  09:00"
     hud_location.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    layer.add_child(hud_location)
-    var controls := VBoxContainer.new()
-    controls.position = Vector2(18, -142)
-    controls.anchor_top = 1.0
-    controls.anchor_bottom = 1.0
-    controls.add_theme_constant_override("separation", 7)
-    layer.add_child(controls)
-    _add_move_button(controls, "▲", "forward")
-    var row := HBoxContainer.new()
-    row.add_theme_constant_override("separation", 7)
-    controls.add_child(row)
-    _add_move_button(row, "◀", "left")
-    _add_move_button(row, "▼", "back")
-    _add_move_button(row, "▶", "right")
+    hud_location.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    hud_location.add_theme_font_size_override("font_size", 14)
+    hud_location.add_theme_color_override("font_color", Color("#e6f2f8"))
+    location_card.add_child(hud_location)
+
+    var menu_button := Button.new()
+    menu_button.text = "MENU  ☰"
+    menu_button.anchor_left = 1.0
+    menu_button.anchor_right = 1.0
+    menu_button.offset_left = -132
+    menu_button.offset_right = -22
+    menu_button.offset_top = 20
+    menu_button.offset_bottom = 66
+    _style_hud_button(menu_button, 14)
+    menu_button.pressed.connect(func(): get_tree().paused = not get_tree().paused)
+    root.add_child(menu_button)
+
+    # D-pad on the lower-left for thumb movement in landscape mode.
+    var movement_panel := PanelContainer.new()
+    movement_panel.position = Vector2(22, -178)
+    movement_panel.anchor_top = 1.0
+    movement_panel.anchor_bottom = 1.0
+    movement_panel.custom_minimum_size = Vector2(218, 154)
+    movement_panel.add_theme_stylebox_override("panel", _panel_style())
+    root.add_child(movement_panel)
+    var movement_column := VBoxContainer.new()
+    movement_column.alignment = BoxContainer.ALIGNMENT_CENTER
+    movement_column.add_theme_constant_override("separation", 5)
+    movement_panel.add_child(movement_column)
+    var up_row := HBoxContainer.new()
+    up_row.alignment = BoxContainer.ALIGNMENT_CENTER
+    movement_column.add_child(up_row)
+    _add_move_button(up_row, "▲", "forward")
+    var direction_row := HBoxContainer.new()
+    direction_row.alignment = BoxContainer.ALIGNMENT_CENTER
+    direction_row.add_theme_constant_override("separation", 7)
+    movement_column.add_child(direction_row)
+    _add_move_button(direction_row, "◀", "left")
+    _add_move_button(direction_row, "▼", "back")
+    _add_move_button(direction_row, "▶", "right")
+
+    # Context action on the lower-right; enabled only near a citizen.
     interact_button = Button.new()
     interact_button.text = "TALK"
-    interact_button.position = Vector2(-150, -78)
     interact_button.anchor_left = 1.0
     interact_button.anchor_right = 1.0
     interact_button.anchor_top = 1.0
     interact_button.anchor_bottom = 1.0
-    interact_button.custom_minimum_size = Vector2(132, 54)
-    interact_button.add_theme_font_size_override("font_size", 17)
+    interact_button.offset_left = -164
+    interact_button.offset_right = -22
+    interact_button.offset_top = -92
+    interact_button.offset_bottom = -24
+    _style_hud_button(interact_button, 18)
     interact_button.disabled = true
     interact_button.pressed.connect(_talk_to_npc)
-    layer.add_child(interact_button)
+    root.add_child(interact_button)
+
+    var look_hint := Label.new()
+    look_hint.text = "DRAG RIGHT SIDE TO LOOK AROUND"
+    look_hint.anchor_left = 1.0
+    look_hint.anchor_right = 1.0
+    look_hint.anchor_top = 1.0
+    look_hint.anchor_bottom = 1.0
+    look_hint.offset_left = -330
+    look_hint.offset_right = -22
+    look_hint.offset_top = -34
+    look_hint.offset_bottom = -8
+    look_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    look_hint.add_theme_font_size_override("font_size", 10)
+    look_hint.add_theme_color_override("font_color", Color("#e0e8ef"))
+    root.add_child(look_hint)
+
     dialogue_panel = PanelContainer.new()
-    dialogue_panel.position = Vector2(0, -175)
     dialogue_panel.anchor_left = 0.5
     dialogue_panel.anchor_right = 0.5
     dialogue_panel.anchor_top = 1.0
     dialogue_panel.anchor_bottom = 1.0
-    dialogue_panel.custom_minimum_size = Vector2(350, 105)
+    dialogue_panel.offset_left = -205
+    dialogue_panel.offset_right = 205
+    dialogue_panel.offset_top = -142
+    dialogue_panel.offset_bottom = -28
     dialogue_panel.visible = false
     dialogue_panel.add_theme_stylebox_override("panel", _panel_style())
-    layer.add_child(dialogue_panel)
+    root.add_child(dialogue_panel)
     dialogue_label = Label.new()
     dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    dialogue_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     dialogue_label.add_theme_font_size_override("font_size", 16)
     dialogue_panel.add_child(dialogue_label)
+
     var save_hint := Label.new()
-    save_hint.text = "AUTOSAVE ON"
-    save_hint.position = Vector2(-125, 16)
+    save_hint.text = "● AUTOSAVE ON"
     save_hint.anchor_left = 1.0
     save_hint.anchor_right = 1.0
-    save_hint.add_theme_font_size_override("font_size", 11)
-    save_hint.add_theme_color_override("font_color", Color("#d5e2e8"))
-    layer.add_child(save_hint)
+    save_hint.offset_left = -142
+    save_hint.offset_right = -22
+    save_hint.offset_top = 76
+    save_hint.offset_bottom = 98
+    save_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    save_hint.add_theme_font_size_override("font_size", 10)
+    save_hint.add_theme_color_override("font_color", Color("#c5e6d2"))
+    root.add_child(save_hint)
+
+func _style_hud_button(button: Button, font_size: int) -> void:
+    button.custom_minimum_size = Vector2(62, 58)
+    button.add_theme_font_size_override("font_size", font_size)
+    button.add_theme_color_override("font_color", Color("#f5f8fc"))
+    button.add_theme_color_override("font_hover_color", Color("#ffffff"))
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.08, 0.15, 0.21, 0.94)
+    normal.border_color = Color("#5a9bb4")
+    normal.set_border_width_all(1)
+    normal.set_corner_radius_all(13)
+    normal.content_margin_left = 10
+    normal.content_margin_right = 10
+    normal.content_margin_top = 7
+    normal.content_margin_bottom = 7
+    button.add_theme_stylebox_override("normal", normal)
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = Color(0.12, 0.25, 0.32, 0.98)
+    button.add_theme_stylebox_override("hover", hover)
+    var pressed := normal.duplicate() as StyleBoxFlat
+    pressed.bg_color = Color("#246b7d")
+    button.add_theme_stylebox_override("pressed", pressed)
+    button.add_theme_stylebox_override("disabled", normal)
 
 func _add_move_button(parent: Control, caption: String, key: String) -> void:
     var button := Button.new()
     button.text = caption
-    button.custom_minimum_size = Vector2(58, 54)
-    button.add_theme_font_size_override("font_size", 22)
+    _style_hud_button(button, 22)
+    button.custom_minimum_size = Vector2(62, 54)
     button.button_down.connect(func(): buttons_down[key] = true)
     button.button_up.connect(func(): buttons_down[key] = false)
     parent.add_child(button)
