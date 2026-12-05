@@ -18,7 +18,7 @@ jobs:
       - name: Install Blender (free 3D asset builder)
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
 
       - name: Generate PocketVerse 3D assets
         run: |
