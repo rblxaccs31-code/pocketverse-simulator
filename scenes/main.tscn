@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://scripts/game.gd" id="1"]
 
-[node name="PocketVerse" type="Node3D"]
+[node name="PocketVerseRP" type="Node3D"]
 script = ExtResource("1")

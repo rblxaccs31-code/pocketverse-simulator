@@ -1,40 +1,38 @@
-# PocketVerse Simulator
+# PocketVerse RP
 
-A cozy, mobile-first 3D collection simulator built with **Godot 4**.
+A third-person, mobile-first open-world roleplay prototype built with Godot 4.3.
 
-## Current playable prototype
-- 3D island-style arena with trees, a small plaza and glowing collectible gems
-- Character movement with on-screen touch controls (plus WASD/arrow keys for desktop testing)
-- Collect gems to earn coins
-- Buy upgrades to increase movement speed and gem value
-- Automatic local save every 12 seconds and after purchases/collections
-- Android landscape layout and ARM64 export preset
+## New direction
+This project replaces the gem-collecting simulator with a city-life roleplay foundation.
 
-## Open and run
-1. Install **Godot 4.3 or newer** on a desktop computer.
-2. Download this repository as a ZIP and extract it.
-3. Open Godot → **Import** → select `project.godot`.
-4. Press **F6/F5** to run. On desktop use WASD or arrow keys.
+### Playable systems in this build
+- Third-person character movement and follow camera
+- Large connected city grid with roads, sidewalks, buildings, storefronts, park and landmark
+- Procedurally assembled human-shaped player and citizen characters with varied skin, hair and clothing materials
+- 18 roaming NPC citizens with names and proximity-based conversations
+- Day/night lighting cycle
+- On-screen movement and Talk controls; WASD/arrow keys for desktop testing
+- Local autosave for player name and cash
+- Mobile-friendly GL Compatibility renderer
 
-## Android APK export
-1. In Godot, open **Editor → Manage Export Templates** and install the matching version.
-2. Install/configure Android SDK and JDK in **Editor → Editor Settings → Export → Android**.
-3. Open **Project → Export**, select the Android preset and install any missing export dependencies.
-4. Export to `build/PocketVerse.apk`.
-5. Copy the APK to your Android phone, allow installation from the source you used, and install.
+## Important art note
+The people in this prototype are procedural placeholder characters built from 3D body meshes. They are not scanned or photorealistic human models. For a truly realistic look, the next art pass should import properly licensed rigged human GLB models, high-quality textures, facial rigs and animation clips. No third-party character asset is bundled yet.
 
-> The repository includes the Android export preset. A signed Play Store release needs a private release keystore; never commit that keystore or its passwords.
+## Open and test
+1. Install Godot 4.3 stable.
+2. Download this repository as ZIP and extract it.
+3. Import `project.godot` in Godot.
+4. Run the main scene. On desktop use WASD or arrow keys; on Android use the on-screen arrows.
+5. Walk close to a citizen and press TALK.
 
-## Controls
-- Hold the directional buttons at bottom-left to move.
-- Walk into glowing blue gems to collect them.
-- Tap **UPGRADE** to spend coins. Each upgrade raises speed and the value of future gems.
+## Android build
+The Android export preset and GitHub Actions workflow are included. The current export job previously failed at the Android export stage due to preset configuration errors. The workflow now needs a verbose export validation pass against the exact Godot 4.3 template before an APK can be called successful.
 
-## Save data
-Progress is stored locally in Godot's user data folder on the device. The current prototype saves coins, gems collected, speed level and gem value.
+For a store release, configure a private release keystore using GitHub Actions secrets. Never commit signing keys or passwords.
 
-## Project structure
-- `project.godot` — project settings
-- `scenes/main.tscn` — main scene
-- `scripts/game.gd` — world, player, HUD, pickups, upgrades and save system
-- `export_presets.cfg` — Android export preset
+## Next development milestones
+1. Replace procedural placeholder citizens/player with licensed rigged realistic human GLB models.
+2. Add vehicles, driving and traffic.
+3. Add homes, jobs, shops, inventory and money-making activities.
+4. Add character creator and saveable outfits.
+5. Add multiplayer only after the single-player world and networking authority are designed.

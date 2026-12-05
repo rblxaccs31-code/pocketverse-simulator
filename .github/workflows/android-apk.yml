@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Validate and Build Android APK
 
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Set up Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
@@ -27,9 +27,9 @@ jobs:
           mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-      - name: Download Godot
+      - name: Download Godot 4.3 and export templates
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
@@ -38,20 +38,22 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
           unzip -q Godot_v4.3-stable_export_templates.tpz -d godot-templates
           cp -R godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.3.stable/"
-      - name: Configure Android debug signing
+      - name: Create temporary debug signing key
         run: |
           mkdir -p "$HOME/.android"
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-      - name: Import project
-        run: godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
-      - name: Export debug APK
+      - name: Validate project and script
+        run: |
+          godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
+          godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --path . --check-only --script res://scripts/game.gd
+      - name: Export debug APK with diagnostics
         run: |
           mkdir -p build
-          godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --path . --export-debug "Android" build/PocketVerse.apk
+          godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --verbose --path . --export-debug "Android" build/PocketVerseRP.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PocketVerse-Android-APK
-          path: build/PocketVerse.apk
+          name: PocketVerse-RP-Android-APK
+          path: build/PocketVerseRP.apk
           if-no-files-found: error
           retention-days: 14
